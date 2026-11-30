@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { withApiHandler } from "@/lib/api-handler";
 import { requireAdmin } from "@/lib/admin-auth";
+import { userPhoneWhere } from "@/lib/crypto/prisma-encryption";
+import { parseMgPhone } from "@/lib/phone";
 import type { Prisma, Role } from "@/generated/prisma/client";
 
 export const dynamic = "force-dynamic";
@@ -30,10 +32,12 @@ export const GET = withApiHandler("GET /api/admin/users", async (req) => {
   }
 
   if (q) {
+    // Téléphone chiffré : recherche par numéro complet uniquement.
+    const phone = parseMgPhone(q);
     where.OR = [
       { name: { contains: q, mode: "insensitive" } },
       { email: { contains: q, mode: "insensitive" } },
-      { phone: { contains: q, mode: "insensitive" } },
+      ...(phone ? [userPhoneWhere(phone)] : []),
     ];
   }
 

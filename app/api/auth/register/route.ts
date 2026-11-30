@@ -19,6 +19,7 @@ import {
 } from "@/lib/api-schemas";
 import { verifyTurnstileToken } from "@/lib/turnstile";
 import { withApiHandler } from "@/lib/api-handler";
+import { userPhoneWhere } from "@/lib/crypto/prisma-encryption";
 import { MG_PHONE_DUPLICATE } from "@/lib/phone";
 
 const REGISTRATION_FAILED_MESSAGE =
@@ -67,8 +68,8 @@ export const POST = withApiHandler("POST /api/auth/register", async (req) => {
     );
   }
 
-  const existingPhone = await prisma.user.findUnique({
-    where: { phone },
+  const existingPhone = await prisma.user.findFirst({
+    where: userPhoneWhere(phone),
     select: { id: true },
   });
   if (existingPhone) {

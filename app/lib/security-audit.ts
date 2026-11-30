@@ -12,6 +12,8 @@ export type SecurityAuditEvent =
   | "auth.password_reset"
   | "auth.csrf_rejected"
   | "auth.token_revoked"
+  | "account.exported"
+  | "account.deleted"
   | "admin.user_suspended"
   | "admin.user_unsuspended"
   | "admin.login_unlocked"

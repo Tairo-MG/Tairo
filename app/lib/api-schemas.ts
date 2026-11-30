@@ -64,6 +64,7 @@ export {
 
 export {
   notificationPreferencesSchema,
+  deleteAccountSchema,
   pushSubscribeSchema,
   pushUnsubscribeSchema,
   patchUserProfileSchema,

@@ -34,11 +34,9 @@ function PostHogIdentify() {
     if (!posthog || !authChecked) return;
 
     if (user) {
-      posthog.identify(user.id, {
-        email: user.email,
-        name: user.name,
-        role: user.role,
-      });
+      // Minimisation RGPD : pas d’email / nom dans PostHog (seul l’id + rôle).
+      posthog.identify(user.id, { role: user.role });
+      posthog.capture("$set", { $unset: ["email", "name"] });
       return;
     }
 

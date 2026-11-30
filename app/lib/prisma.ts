@@ -61,7 +61,7 @@ function createPrismaClient(): PrismaClient {
 }
 
 /** Incrémenter après chaque changement de schéma pour invalider le singleton en dev. */
-const PRISMA_CLIENT_GENERATION = 13;
+const PRISMA_CLIENT_GENERATION = 14;
 
 type PrismaClientWithGeneration = PrismaClient & { __generation?: number };
 

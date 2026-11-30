@@ -123,8 +123,6 @@ export const POST = withApiHandler("POST /api/auth/register", async (req) => {
   sendWelcomeEmail(user.email, user.name).catch(console.error);
 
   void identifyServerUser(user.id, {
-    email: user.email,
-    name: user.name,
     role: user.role,
     clientKind: user.clientKind,
   }).catch(console.error);

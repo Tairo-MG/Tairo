@@ -28,6 +28,7 @@ export async function getCurrentAuthUser(): Promise<AuthUser | null> {
           role: true,
           avatar: true,
           suspendedAt: true,
+          deletedAt: true,
           tokenVersion: true,
         },
       });
@@ -35,6 +36,7 @@ export async function getCurrentAuthUser(): Promise<AuthUser | null> {
       if (
         !user ||
         user.suspendedAt ||
+        user.deletedAt ||
         user.tokenVersion !== payload.tokenVersion
       ) {
         return null;

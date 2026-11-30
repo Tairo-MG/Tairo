@@ -1,6 +1,7 @@
 "use client";
 
 import ProfileForm from "@/components/profile/ProfileForm";
+import AccountPrivacyPanel from "@/components/profile/AccountPrivacyPanel";
 import NotificationPreferences from "@/components/notifications/NotificationPreferences";
 import { useDashboardMe } from "@/hooks/useDashboardMe";
 
@@ -31,6 +32,7 @@ export default function ClientProfilePage() {
         <>
           <ProfileForm initialUser={user} />
           <NotificationPreferences />
+          <AccountPrivacyPanel />
         </>
       )}
     </div>

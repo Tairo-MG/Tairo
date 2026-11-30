@@ -8,6 +8,7 @@ import {
 } from "@/lib/api-schemas";
 import { withApiHandler, throwNotFound } from "@/lib/api-handler";
 import { isProfessionalClient } from "@/lib/client-kind";
+import { userPhoneWhere } from "@/lib/crypto/prisma-encryption";
 import { MG_PHONE_DUPLICATE, MG_PHONE_REQUIRED } from "@/lib/phone";
 
 const userSelect = {
@@ -86,7 +87,7 @@ export const PATCH = withApiHandler("PATCH /api/users/me", async (req) => {
 
   if (phone) {
     const taken = await prisma.user.findFirst({
-      where: { phone, id: { not: auth.userId } },
+      where: { ...userPhoneWhere(phone), id: { not: auth.userId } },
       select: { id: true },
     });
     if (taken) {

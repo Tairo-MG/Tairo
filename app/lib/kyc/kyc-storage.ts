@@ -6,6 +6,7 @@ import {
   KYC_MAX_FILE_BYTES,
   type KycAllowedMime,
 } from "@/lib/kyc";
+import { decryptBuffer, encryptBuffer } from "@/lib/crypto/data-encryption";
 import { assertSafeStorageId } from "@/lib/storage-path";
 import { getStorageBackend } from "@/lib/storage/backend";
 
@@ -96,15 +97,46 @@ function kycObjectKey(userId: string, storedName: string): string {
   return `${userKycKeyPrefix(userId)}/${safeName}`;
 }
 
+/** Suffixe des fichiers chiffrés ; sans lui, le fichier date d'avant le chiffrement. */
+export const KYC_ENCRYPTED_SUFFIX = ".enc";
+
+async function putEncryptedKycFile(
+  userId: string,
+  baseName: string,
+  buffer: Buffer
+): Promise<string> {
+  const storedName = `${baseName}${KYC_ENCRYPTED_SUFFIX}`;
+  const key = kycObjectKey(userId, storedName);
+  await getStorageBackend().put(
+    key,
+    encryptBuffer(buffer, key),
+    "application/octet-stream"
+  );
+  return storedName;
+}
+
 export async function saveKycFile(
   userId: string,
   buffer: Buffer,
   mime: KycAllowedMime
 ): Promise<string> {
-  const storedName = `${crypto.randomUUID()}${extensionForMime(mime)}`;
-  const key = kycObjectKey(userId, storedName);
-  await getStorageBackend().put(key, buffer, mime);
-  return storedName;
+  return putEncryptedKycFile(
+    userId,
+    `${crypto.randomUUID()}${extensionForMime(mime)}`,
+    buffer
+  );
+}
+
+/** Chiffre un fichier antérieur au chiffrement ; renvoie le nouveau nom stocké. */
+export async function encryptLegacyKycFile(
+  userId: string,
+  storedName: string
+): Promise<string> {
+  return putEncryptedKycFile(
+    userId,
+    storedName,
+    await readKycFile(userId, storedName)
+  );
 }
 
 export async function deleteKycFile(
@@ -122,13 +154,14 @@ export async function readKycFile(
   userId: string,
   storedName: string
 ): Promise<Buffer> {
-  const buffer = await getStorageBackend().get(
-    kycObjectKey(userId, storedName)
-  );
+  const key = kycObjectKey(userId, storedName);
+  const buffer = await getStorageBackend().get(key);
   if (!buffer) {
     throw new Error("Fichier KYC introuvable");
   }
-  return buffer;
+  return storedName.endsWith(KYC_ENCRYPTED_SUFFIX)
+    ? decryptBuffer(buffer, key)
+    : buffer;
 }
 
 export function resolveCinSlot(

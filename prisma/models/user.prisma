@@ -3,7 +3,10 @@ model User {
   name          String
   email         String    @unique
   password      String
-  phone         String?   @unique
+  /// Chiffré (AES-256-GCM) — voir app/lib/crypto/prisma-encryption.ts.
+  phone         String?
+  /// Empreinte HMAC du téléphone : unicité et recherche exacte sans déchiffrer.
+  phoneHash     String?   @unique
   role          Role      @default(CLIENT)
   avatar        String?
   bio           String?
@@ -15,16 +18,17 @@ model User {
   kycSubmittedAt  DateTime?
   featuredOnHomepage   Boolean   @default(false)
   featuredOnHomepageAt DateTime?
-  /// Identifiants légaux Madagascar (optionnels) — NIF, STAT, RCS.
+  /// Identifiants légaux Madagascar (optionnels) — NIF, STAT, RCS. Chiffrés.
   nif           String?
   stat          String?
   rcs           String?
   /// CLIENT uniquement : particulier ou entreprise.
   clientKind      ClientKind @default(INDIVIDUAL)
   companyName     String?
+  /// Chiffré.
   companyAddress  String?
-  /// PROVIDER uniquement : 32 caractères max, lettres et chiffres.
-  providerAddress String?   @db.VarChar(32)
+  /// PROVIDER uniquement : 32 caractères max, lettres et chiffres (avant chiffrement).
+  providerAddress String?
   /// PROVIDER uniquement : commune urbaine du référentiel MadagascarCity.
   providerCityId  String?
   providerCity    MadagascarCity? @relation(fields: [providerCityId], references: [id])
@@ -124,6 +128,7 @@ model ProviderSubscriptionPayment {
   amount        Float
   currency      String                    @default("MGA")
   paymentMethod PaymentMethod
+  /// Chiffré.
   phone         String
   status        SubscriptionPaymentStatus @default(PENDING)
   referenceId   String                    @unique

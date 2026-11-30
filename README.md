@@ -12,7 +12,7 @@ Marketplace de services à Madagascar — Next.js 16 (App Router) avec serveur N
 
 ```bash
 cp .env.example .env
-# Éditer .env (DATABASE_URL, JWT_SECRET, …)
+# Éditer .env (DATABASE_URL, JWT_SECRET, DATA_ENCRYPTION_KEY, …)
 
 npm install
 npm run dev
@@ -40,6 +40,7 @@ npm run start:worker:images  # process Sharp séparé (obligatoire en prod)
 
 ```bash
 export JWT_SECRET="votre-secret-jwt-32-caracteres-minimum"
+export DATA_ENCRYPTION_KEY="$(openssl rand -base64 32)"  # à conserver : sans elle, les données chiffrées sont perdues
 export CRON_SECRET="votre-secret-cron"
 docker compose up --build
 ```
@@ -64,6 +65,17 @@ npm run cron:cleanup-tokens
 ## Migrations base de données
 
 Voir [docs/MIGRATIONS.md](docs/MIGRATIONS.md). Source de vérité : `supabase/migrations/`.
+
+## Chiffrement des données sensibles
+
+Téléphone, NIF/STAT/RCS, adresses et scans de CIN sont chiffrés au repos en AES-256-GCM (`app/lib/crypto/`). La liste des colonnes est dans `ENCRYPTED_FIELDS`.
+
+- `DATA_ENCRYPTION_KEY` est obligatoire : 32 octets en base64 ou hex (`openssl rand -base64 32`), une clé différente par environnement. La perdre ou la changer rend les données chiffrées illisibles : la sauvegarder hors du serveur.
+- Après le premier déploiement, chiffrer les données déjà en base, à relancer jusqu’à `"done": true` :
+
+```bash
+npm run cron:encrypt-sensitive-data
+```
 
 ## Tests
 

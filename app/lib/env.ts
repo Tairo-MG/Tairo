@@ -1,4 +1,8 @@
 import { z } from "zod";
+import {
+  DATA_ENCRYPTION_KEY_ERROR,
+  isValidDataEncryptionKey,
+} from "@/lib/crypto/data-encryption";
 
 function vapidSubjectSchema() {
   return z
@@ -29,6 +33,9 @@ const envSchema = z.object({
     .default("development"),
   DATABASE_URL: z.string().min(1),
   JWT_SECRET: z.string().min(32),
+  DATA_ENCRYPTION_KEY: z
+    .string()
+    .refine(isValidDataEncryptionKey, { message: DATA_ENCRYPTION_KEY_ERROR }),
   NEXT_PUBLIC_APP_URL: z.string().url().optional(),
   CRON_SECRET: z.string().min(16).optional(),
   REDIS_URL: z.string().url().optional(),

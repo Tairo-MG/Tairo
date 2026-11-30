@@ -37,6 +37,7 @@ services:
       DATABASE_URL: postgresql://tairo:tairo@postgres:5432/tairo_ampio
       REDIS_URL: redis://redis:6379
       JWT_SECRET: ${JWT_SECRET:-replace-with-a-long-random-secret-at-least-32-chars}
+      DATA_ENCRYPTION_KEY: ${DATA_ENCRYPTION_KEY:?DATA_ENCRYPTION_KEY requis (openssl rand -base64 32)}
       CRON_SECRET: ${CRON_SECRET:-replace-with-a-long-random-secret}
       NEXT_PUBLIC_APP_URL: http://localhost:3000
       IMAGE_OPTIMIZE_MODE: queue

@@ -1,6 +1,7 @@
 import { PrismaClient } from "@/generated/prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 import pg from "pg";
+import { encryptedFieldsExtension } from "@/lib/crypto/prisma-encryption";
 import { applyRlsToPgClient } from "@/lib/rls";
 import { getDatabaseUrl, validateDatabaseUrl } from "@/lib/database-url";
 
@@ -51,13 +52,16 @@ const globalForPrisma = globalThis as unknown as {
 };
 
 function createPrismaClient(): PrismaClient {
-  const client = new PrismaClient({ adapter }) as PrismaClientWithGeneration;
+  // Extension de type `query` uniquement : l'API publique reste celle de PrismaClient.
+  const client = new PrismaClient({ adapter }).$extends(
+    encryptedFieldsExtension
+  ) as unknown as PrismaClientWithGeneration;
   client.__generation = PRISMA_CLIENT_GENERATION;
   return client;
 }
 
 /** Incrémenter après chaque changement de schéma pour invalider le singleton en dev. */
-const PRISMA_CLIENT_GENERATION = 12;
+const PRISMA_CLIENT_GENERATION = 13;
 
 type PrismaClientWithGeneration = PrismaClient & { __generation?: number };
 

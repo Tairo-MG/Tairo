@@ -19,13 +19,19 @@ export async function resolveActiveAuth(
     await tx.$executeRaw`SELECT set_config('app.bypass_rls', 'true', true)`;
     return tx.user.findUnique({
       where: { id: auth.userId },
-      select: { suspendedAt: true, tokenVersion: true, role: true },
+      select: {
+        suspendedAt: true,
+        deletedAt: true,
+        tokenVersion: true,
+        role: true,
+      },
     });
   });
 
   if (
     !record ||
     record.suspendedAt ||
+    record.deletedAt ||
     record.tokenVersion !== auth.tokenVersion
   ) {
     return null;

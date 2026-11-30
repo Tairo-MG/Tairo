@@ -29,6 +29,7 @@ export async function captureServerEvent(
   await posthog.flush();
 }
 
+/** Propriétés non identifiante uniquement (pas d’email / nom). */
 export async function identifyServerUser(
   distinctId: string,
   properties: Record<string, unknown>
@@ -38,4 +39,34 @@ export async function identifyServerUser(
 
   posthog.identify({ distinctId, properties });
   await posthog.flush();
+}
+
+/**
+ * Supprime la personne PostHog (droit à l’effacement).
+ * Requiert POSTHOG_PERSONAL_API_KEY + POSTHOG_PROJECT_ID.
+ */
+export async function deleteServerPerson(distinctId: string): Promise<void> {
+  const personalApiKey = process.env.POSTHOG_PERSONAL_API_KEY?.trim();
+  const projectId = process.env.POSTHOG_PROJECT_ID?.trim();
+  if (!personalApiKey || !projectId) return;
+
+  const host = POSTHOG_API_HOST.replace(/\/$/, "");
+  const listUrl = new URL(`${host}/api/projects/${projectId}/persons/`);
+  listUrl.searchParams.set("distinct_id", distinctId);
+
+  const listRes = await fetch(listUrl, {
+    headers: { Authorization: `Bearer ${personalApiKey}` },
+  });
+  if (!listRes.ok) return;
+
+  const payload = (await listRes.json()) as {
+    results?: Array<{ id: string | number }>;
+  };
+  const personId = payload.results?.[0]?.id;
+  if (personId == null) return;
+
+  await fetch(`${host}/api/projects/${projectId}/persons/${personId}/`, {
+    method: "DELETE",
+    headers: { Authorization: `Bearer ${personalApiKey}` },
+  });
 }

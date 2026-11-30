@@ -77,6 +77,15 @@ Téléphone, NIF/STAT/RCS, adresses et scans de CIN sont chiffrés au repos en A
 npm run cron:encrypt-sensitive-data
 ```
 
+## Droits RGPD (export / suppression)
+
+Dans **Mon profil** (client et prestataire) :
+
+- **Exporter mes données** → `GET /api/users/me/export` (JSON, portabilité).
+- **Supprimer mon compte** → `DELETE /api/users/me` (mot de passe + confirmation `SUPPRIMER`). Anonymise le compte (`deletedAt`), purge fichiers et satellites ; l’historique de facturation reste lié à un profil anonymisé.
+
+PostHog n’envoie plus l’email ni le nom : uniquement `userId` + `role`. Pour effacer aussi la personne PostHog à la suppression, définir `POSTHOG_PERSONAL_API_KEY` et `POSTHOG_PROJECT_ID`.
+
 ## Tests
 
 ```bash

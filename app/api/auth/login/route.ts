@@ -52,6 +52,7 @@ export const POST = withApiHandler("POST /api/auth/login", async (req) => {
       phone: true,
       avatar: true,
       suspendedAt: true,
+      deletedAt: true,
       loginLockedAt: true,
       tokenVersion: true,
       clientKind: true,
@@ -67,11 +68,11 @@ export const POST = withApiHandler("POST /api/auth/login", async (req) => {
     );
   }
 
-  if (user.suspendedAt) {
+  if (user.suspendedAt || user.deletedAt) {
     logSecurityEventFromRequest("auth.login_failed", req, {
       userId: user.id,
       email,
-      detail: "suspended",
+      detail: user.deletedAt ? "deleted" : "suspended",
     });
     return NextResponse.json(
       { error: LOGIN_FAILED_MESSAGE },

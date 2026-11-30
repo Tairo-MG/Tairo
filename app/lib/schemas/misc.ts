@@ -21,6 +21,16 @@ export const notificationPreferencesSchema = z.object({
   notifyPush: strictBoolean.optional(),
 });
 
+export const deleteAccountSchema = z.object({
+  password: z
+    .string()
+    .min(1, "Mot de passe requis")
+    .max(200, "Mot de passe trop long"),
+  confirmation: z.literal("SUPPRIMER", {
+    error: 'Saisissez SUPPRIMER pour confirmer la suppression',
+  }),
+});
+
 export const pushSubscribeSchema = z.object({
   endpoint: z
     .string()

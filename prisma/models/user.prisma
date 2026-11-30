@@ -33,6 +33,8 @@ model User {
   providerCityId  String?
   providerCity    MadagascarCity? @relation(fields: [providerCityId], references: [id])
   suspendedAt          DateTime?
+  /// Anonymisation RGPD (droit à l’effacement) — le compte ne peut plus se connecter.
+  deletedAt            DateTime?
   failedLoginAttempts  Int       @default(0)
   loginLockedAt        DateTime?
   tokenVersion         Int       @default(0)
@@ -78,6 +80,7 @@ model User {
   @@index([featuredOnHomepage])
   @@index([clientKind])
   @@index([providerCityId])
+  @@index([deletedAt])
 }
 
 enum Role {

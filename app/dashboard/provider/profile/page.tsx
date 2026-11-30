@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import ProfileForm from "@/components/profile/ProfileForm";
+import AccountPrivacyPanel from "@/components/profile/AccountPrivacyPanel";
 import NotificationPreferences from "@/components/notifications/NotificationPreferences";
 import ProviderKycPanel from "@/components/kyc/ProviderKycPanel";
 import { useDashboardMe } from "@/hooks/useDashboardMe";
@@ -37,6 +38,7 @@ export default function ProviderProfilePage() {
           <ProviderKycPanel />
           <ProfileForm initialUser={user} showBio />
           <NotificationPreferences />
+          <AccountPrivacyPanel />
         </>
       )}
     </div>

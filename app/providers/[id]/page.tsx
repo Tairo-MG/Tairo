@@ -14,6 +14,10 @@ import {
   serializePortfolioItem,
 } from "@/lib/portfolio/portfolio-serialize";
 import { withEiFlag } from "@/lib/provider-legal";
+import {
+  completedPrestationsLabel,
+  countCompletedPrestations,
+} from "@/lib/provider-completed-prestations";
 
 export const revalidate = 300;
 
@@ -55,14 +59,17 @@ async function loadProvider(id: string) {
   const services =
     provider.kycStatus === "APPROVED" ? provider.services : [];
 
-  const reviews = await prisma.review.findMany({
-    where: { targetId: id },
-    orderBy: { createdAt: "desc" },
-    take: 20,
-    include: {
-      author: { select: { id: true, name: true, avatar: true } },
-    },
-  });
+  const [reviews, completedPrestations] = await Promise.all([
+    prisma.review.findMany({
+      where: { targetId: id },
+      orderBy: { createdAt: "desc" },
+      take: 20,
+      include: {
+        author: { select: { id: true, name: true, avatar: true } },
+      },
+    }),
+    countCompletedPrestations(id),
+  ]);
 
   const averageRating =
     reviews.length > 0
@@ -83,6 +90,7 @@ async function loadProvider(id: string) {
     reviews,
     averageRating,
     totalReviews: reviews.length,
+    completedPrestations,
     identityVerified: provider.kycStatus === "APPROVED",
   };
 }
@@ -127,6 +135,7 @@ export default async function ProviderProfilePage({ params }: PageProps) {
     reviews,
     averageRating,
     totalReviews,
+    completedPrestations,
     identityVerified,
   } = data;
 
@@ -166,6 +175,9 @@ export default async function ProviderProfilePage({ params }: PageProps) {
                   <StarIcon className="text-amber-500" /> {averageRating} ({totalReviews} avis)
                 </p>
               )}
+              <p className="text-sm text-muted-foreground mt-1">
+                {completedPrestationsLabel(completedPrestations)}
+              </p>
               {provider.bio && (
                 <p className="text-muted-foreground mt-3 leading-relaxed">{provider.bio}</p>
               )}

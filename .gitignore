@@ -29,6 +29,12 @@
 /.agents
 /.claude
 /.excel_work
+/presentations
+/docs/Audit_robustesse_performance_code_APIs_Tairo_ampio.docx
+/docs/Checklist_MiseEnProd_VPS_Tairo.pdf
+/scripts/generate-presentation.py
+/scripts/generate-vps-checklist-pdf.py
+/scripts/generate_investor_deck.py
 
 # misc
 .DS_Store

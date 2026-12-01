@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { withApiHandler, throwNotFound } from "@/lib/api-handler";
 import { paidReviewWhere } from "@/lib/paid-reviews";
+import { countCompletedPrestations } from "@/lib/provider-completed-prestations";
 import { withEiFlag } from "@/lib/provider-legal";
 
 export const GET = withApiHandler(
@@ -43,21 +44,23 @@ export const GET = withApiHandler(
 
     const where = paidReviewWhere(id);
 
-    const [reviews, totalReviews, aggregate] = await Promise.all([
-      prisma.review.findMany({
-        where,
-        orderBy: { createdAt: "desc" },
-        take: 20,
-        include: {
-          author: { select: { id: true, name: true, avatar: true } },
-        },
-      }),
-      prisma.review.count({ where }),
-      prisma.review.aggregate({
-        where,
-        _avg: { rating: true },
-      }),
-    ]);
+    const [reviews, totalReviews, aggregate, completedPrestations] =
+      await Promise.all([
+        prisma.review.findMany({
+          where,
+          orderBy: { createdAt: "desc" },
+          take: 20,
+          include: {
+            author: { select: { id: true, name: true, avatar: true } },
+          },
+        }),
+        prisma.review.count({ where }),
+        prisma.review.aggregate({
+          where,
+          _avg: { rating: true },
+        }),
+        countCompletedPrestations(id),
+      ]);
 
     const averageRating = aggregate._avg.rating
       ? Math.round(aggregate._avg.rating * 10) / 10
@@ -70,6 +73,7 @@ export const GET = withApiHandler(
       reviews,
       averageRating,
       totalReviews,
+      completedPrestations,
     });
   }
 );

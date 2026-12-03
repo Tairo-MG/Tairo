@@ -45,6 +45,7 @@ model Message {
   serviceId     String?
 
   @@index([conversationId, createdAt])
+  @@index([senderId])
   @@index([requestResponseId, offerStatus])
   @@index([serviceId, offerStatus])
 }

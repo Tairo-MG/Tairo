@@ -14,6 +14,9 @@ Ne pas créer d’index trigram sans plan avant/après.
 ## P2 — Pool PostgreSQL + RLS
 
 - L’app pose `set_config(..., false)` (session) dans [`app/lib/rls.ts`](../app/lib/rls.ts).
+- `applyRlsToPgClient` mémorise la dernière clé RLS sur la connexion et saute le round-trip si inchangé.
+- `resolveRequestAuth` ne valide le JWT / `tokenVersion` **qu’une fois** par requête HTTP (réutilisé par `withApiHandler` et `getAuthUser`).
+- Les assets `/_next/*` et fichiers statiques ne déclenchent plus de lecture session.
 - Utiliser une connexion **directe** ou un pooler en mode **session** (pas transaction / port 6543 typique Supabase).
 - Formule : `PG_POOL_MAX ≈ floor((max_connections - réserve) / instances) - marge`.
 - Au boot production, un warning est émis si `DATABASE_URL` contient le port `6543` (pooler transactionnel probable).

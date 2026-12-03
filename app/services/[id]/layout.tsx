@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { cache } from "react";
 import JsonLdScripts from "@/components/seo/JsonLdScripts";
 import prisma from "@/lib/prisma";
 import { isKycApproved } from "@/lib/kyc";
@@ -10,7 +11,7 @@ interface LayoutProps {
   params: Promise<{ id: string }>;
 }
 
-async function loadService(id: string) {
+const loadService = cache(async (id: string) => {
   return prisma.service.findUnique({
     where: { id },
     select: {
@@ -24,7 +25,7 @@ async function loadService(id: string) {
       provider: { select: { name: true, kycStatus: true } },
     },
   });
-}
+});
 
 export async function generateMetadata({
   params,

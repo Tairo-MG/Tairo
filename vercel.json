@@ -10,7 +10,7 @@
     },
     {
       "path": "/api/cron/process-notification-outbox",
-      "schedule": "0 4 * * *"
+      "schedule": "*/5 * * * *"
     },
     {
       "path": "/api/cron/encrypt-sensitive-data",

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { AppError, isAppError, isPrismaKnownError } from "@/lib/errors";
 import { logRouteError } from "@/lib/logger";
 import { getRequestId } from "@/lib/request-context";
-import { resolveRlsContextFromRequest, runWithRls } from "@/lib/rls";
+import { resolveRequestAuth, runWithRequestAuth } from "@/lib/rls";
 
 type RouteContext = { params: Promise<Record<string, string>> };
 
@@ -57,12 +57,12 @@ export function withApiHandler(
   handler: ApiHandler
 ): ApiHandler {
   return async (req, ctx) => {
-    const rlsCtx = await resolveRlsContextFromRequest(
+    const authState = await resolveRequestAuth(
       req.url,
       req.headers.get("cookie") ?? undefined
     );
 
-    return runWithRls(rlsCtx, async () => {
+    return runWithRequestAuth(authState, async () => {
       try {
         return await handler(req, ctx);
       } catch (error) {

@@ -92,7 +92,7 @@ app
     const { attachMessagingWebSocket } = await import(
       "./app/lib/realtime/ws-server"
     );
-    const { resolveRlsContextFromRequest, runWithRls } = await import(
+    const { resolveRequestAuth, runWithRequestAuth } = await import(
       "./app/lib/rls"
     );
     const {
@@ -153,13 +153,13 @@ app
       res.setHeader("x-request-id", requestId);
       const startedAt = Date.now();
 
-      const rlsContext = await resolveRlsContextFromRequest(
+      const authState = await resolveRequestAuth(
         req.url ?? undefined,
         req.headers.cookie
       );
 
       void runWithRequestContext({ requestId }, async () => {
-        await runWithRls(rlsContext, async () => {
+        await runWithRequestAuth(authState, async () => {
           await handle(req, res, parsedUrl);
         });
       })

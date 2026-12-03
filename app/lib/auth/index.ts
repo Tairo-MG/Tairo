@@ -7,8 +7,11 @@ import {
   throwUnlessOk,
 } from "@/lib/api-handler";
 import { assertEmailVerified } from "@/lib/email-verification";
+import { getCachedRequestAuth } from "@/lib/rls";
 
 export async function getAuthUser(req: NextRequest): Promise<JwtPayload | null> {
+  const cached = getCachedRequestAuth();
+  if (cached !== undefined) return cached;
   const token = req.cookies.get("token")?.value;
   return resolveActiveAuth(token);
 }

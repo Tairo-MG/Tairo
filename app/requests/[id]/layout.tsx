@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { cache } from "react";
 import JsonLdScripts from "@/components/seo/JsonLdScripts";
 import prisma from "@/lib/prisma";
 import { buildPageMetadata } from "@/lib/seo";
@@ -9,7 +10,7 @@ interface LayoutProps {
   params: Promise<{ id: string }>;
 }
 
-async function loadRequest(id: string) {
+const loadRequest = cache(async (id: string) => {
   return prisma.serviceRequest.findUnique({
     where: { id },
     select: {
@@ -22,7 +23,7 @@ async function loadRequest(id: string) {
       open: true,
     },
   });
-}
+});
 
 export async function generateMetadata({
   params,

@@ -31,16 +31,17 @@ export async function syncProviderHomepageSpotlight(
 export async function disableProviderHomepageSpotlight(
   providerId: string
 ): Promise<void> {
-  await prisma.$transaction([
-    prisma.user.update({
-      where: { id: providerId },
+  await prisma.$transaction(async (tx) => {
+    const cleared = await tx.user.updateMany({
+      where: { id: providerId, featuredOnHomepage: true },
       data: { featuredOnHomepage: false, featuredOnHomepageAt: null },
-    }),
-    prisma.service.updateMany({
-      where: { providerId },
+    });
+    if (cleared.count === 0) return;
+    await tx.service.updateMany({
+      where: { providerId, featuredOnHomepage: true },
       data: { featuredOnHomepage: false, featuredOnHomepageAt: null },
-    }),
-  ]);
+    });
+  });
 }
 
 export async function setProviderFeaturedService(

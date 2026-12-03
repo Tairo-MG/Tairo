@@ -134,21 +134,20 @@ export async function resolveRequestAuth(
     return { rls: ANONYMOUS_RLS, auth: null };
   }
 
-  if (
-    AUTH_BYPASS_PATHS.some(
-      (p) => pathname === p || pathname.startsWith(`${p}/`)
-    )
-  ) {
-    return { rls: BYPASS_RLS, auth: null };
-  }
+  const bypassRls = AUTH_BYPASS_PATHS.some(
+    (p) => pathname === p || pathname.startsWith(`${p}/`)
+  );
 
   const token = parseCookieHeader(cookieHeader).token;
   if (!token) {
-    return { rls: ANONYMOUS_RLS, auth: null };
+    return { rls: bypassRls ? BYPASS_RLS : ANONYMOUS_RLS, auth: null };
   }
 
   const auth = await resolveActiveAuth(token);
-  return { rls: rlsContextFromAuth(auth), auth };
+  return {
+    rls: bypassRls ? BYPASS_RLS : rlsContextFromAuth(auth),
+    auth,
+  };
 }
 
 /** @deprecated Préférer `resolveRequestAuth` (cache la session pour la requête). */

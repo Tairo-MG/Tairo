@@ -9,7 +9,14 @@ export type RlsContext =
   | { mode: "user"; userId: string; role: string }
   | { mode: "bypass" };
 
+/** Contexte RLS + JWT déjà validé pour la requête courante. */
+export type RequestAuthState = {
+  rls: RlsContext;
+  auth: JwtPayload | null;
+};
+
 const rlsStorage = new AsyncLocalStorage<RlsContext>();
+const requestAuthStorage = new AsyncLocalStorage<RequestAuthState>();
 
 export const ANONYMOUS_RLS: RlsContext = { mode: "anonymous" };
 export const BYPASS_RLS: RlsContext = { mode: "bypass" };
@@ -27,13 +34,29 @@ export function runWithRls<T>(ctx: RlsContext, fn: () => Promise<T>): Promise<T>
   return rlsStorage.run(ctx, fn);
 }
 
+/** JWT résolu pour cette requête, ou `undefined` si pas encore calculé. */
+export function getCachedRequestAuth(): JwtPayload | null | undefined {
+  const state = requestAuthStorage.getStore();
+  if (!state) return undefined;
+  return state.auth;
+}
+
+export function runWithRequestAuth<T>(
+  state: RequestAuthState,
+  fn: () => Promise<T>
+): Promise<T> {
+  return requestAuthStorage.run(state, () => runWithRls(state.rls, fn));
+}
+
 export async function withRequestRls<T>(
   req: NextRequest,
   fn: () => Promise<T>
 ): Promise<T> {
-  const token = req.cookies.get("token")?.value;
-  const auth = await resolveActiveAuth(token);
-  return runWithRls(rlsContextFromAuth(auth), fn);
+  const state = await resolveRequestAuth(
+    req.url,
+    req.headers.get("cookie") ?? undefined
+  );
+  return runWithRequestAuth(state, fn);
 }
 
 export function withBypassRls<T>(fn: () => Promise<T>): Promise<T> {
@@ -52,6 +75,16 @@ const AUTH_BYPASS_PATHS = [
   "/api/auth/email/send-otp",
   "/api/auth/email/verify-otp",
 ];
+
+/** Chemins sans session DB (assets Next, favicon, etc.). */
+export function isAuthExemptPath(pathname: string): boolean {
+  if (pathname.startsWith("/_next/")) return true;
+  if (pathname === "/favicon.ico" || pathname.startsWith("/favicon.")) return true;
+  if (pathname === "/robots.txt" || pathname === "/sitemap.xml") return true;
+  return /\.(?:ico|png|jpe?g|gif|webp|svg|css|js|map|txt|woff2?)$/i.test(
+    pathname
+  );
+}
 
 function parseCookieHeader(header: string | undefined): Record<string, string> {
   if (!header) return {};
@@ -72,38 +105,74 @@ function parseCookieHeader(header: string | undefined): Record<string, string> {
   );
 }
 
-/** Resolves RLS context from an incoming HTTP request (used by custom server). */
+function pathnameFromUrl(url: string | undefined): string {
+  try {
+    return new URL(url ?? "/", "http://localhost").pathname;
+  } catch {
+    return url ?? "/";
+  }
+}
+
+/**
+ * Résout auth + RLS une seule fois par requête HTTP.
+ * Les appels imbriqués (server.ts puis withApiHandler) réutilisent le résultat.
+ */
+export async function resolveRequestAuth(
+  url: string | undefined,
+  cookieHeader: string | undefined
+): Promise<RequestAuthState> {
+  const existing = requestAuthStorage.getStore();
+  if (existing) return existing;
+
+  const pathname = pathnameFromUrl(url);
+
+  if (pathname.startsWith("/api/cron/")) {
+    return { rls: BYPASS_RLS, auth: null };
+  }
+
+  if (isAuthExemptPath(pathname)) {
+    return { rls: ANONYMOUS_RLS, auth: null };
+  }
+
+  if (
+    AUTH_BYPASS_PATHS.some(
+      (p) => pathname === p || pathname.startsWith(`${p}/`)
+    )
+  ) {
+    return { rls: BYPASS_RLS, auth: null };
+  }
+
+  const token = parseCookieHeader(cookieHeader).token;
+  if (!token) {
+    return { rls: ANONYMOUS_RLS, auth: null };
+  }
+
+  const auth = await resolveActiveAuth(token);
+  return { rls: rlsContextFromAuth(auth), auth };
+}
+
+/** @deprecated Préférer `resolveRequestAuth` (cache la session pour la requête). */
 export async function resolveRlsContextFromRequest(
   url: string | undefined,
   cookieHeader: string | undefined
 ): Promise<RlsContext> {
-  const pathname = (() => {
-    try {
-      return new URL(url ?? "/", "http://localhost").pathname;
-    } catch {
-      return url ?? "/";
-    }
-  })();
-
-  if (pathname.startsWith("/api/cron/")) {
-    return BYPASS_RLS;
-  }
-
-  if (AUTH_BYPASS_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`))) {
-    return BYPASS_RLS;
-  }
-
-  const token = parseCookieHeader(cookieHeader).token;
-  if (!token) return ANONYMOUS_RLS;
-
-  const auth = await resolveActiveAuth(token);
-  return rlsContextFromAuth(auth);
+  return (await resolveRequestAuth(url, cookieHeader)).rls;
 }
 
-/** Applies session variables on a pooled pg client before each query. */
+type RlsTaggedClient = PoolClient & { __tairoRlsKey?: string };
+
+function rlsCacheKey(ctx: RlsContext): string {
+  if (ctx.mode === "user") return `user:${ctx.userId}:${ctx.role}`;
+  return ctx.mode;
+}
+
+/** Pose les variables de session RLS ; saute si déjà posées sur cette connexion. */
 export async function applyRlsToPgClient(client: PoolClient): Promise<void> {
   try {
     const ctx = getRlsContext();
+    const key = rlsCacheKey(ctx);
+    const tagged = client as RlsTaggedClient;
+    if (tagged.__tairoRlsKey === key) return;
 
     if (ctx.mode === "bypass") {
       await client.query(
@@ -111,26 +180,27 @@ export async function applyRlsToPgClient(client: PoolClient): Promise<void> {
                 set_config('app.user_id', '', false),
                 set_config('app.user_role', '', false)`
       );
-      return;
-    }
-
-    if (ctx.mode === "anonymous") {
+    } else if (ctx.mode === "anonymous") {
       await client.query(
         `SELECT set_config('app.bypass_rls', 'false', false),
                 set_config('app.user_id', '', false),
                 set_config('app.user_role', '', false)`
       );
-      return;
+    } else {
+      await client.query(
+        `SELECT set_config('app.bypass_rls', 'false', false),
+                set_config('app.user_id', $1, false),
+                set_config('app.user_role', $2, false)`,
+        [ctx.userId, ctx.role]
+      );
     }
 
-    await client.query(
-      `SELECT set_config('app.bypass_rls', 'false', false),
-              set_config('app.user_id', $1, false),
-              set_config('app.user_role', $2, false)`,
-      [ctx.userId, ctx.role]
-    );
+    tagged.__tairoRlsKey = key;
   } catch (error) {
-    console.error("[RLS] Impossible d'appliquer le contexte sur la connexion pg:", error);
+    console.error(
+      "[RLS] Impossible d'appliquer le contexte sur la connexion pg:",
+      error
+    );
     throw error;
   }
 }

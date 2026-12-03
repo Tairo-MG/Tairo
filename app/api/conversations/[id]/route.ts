@@ -60,17 +60,31 @@ export const GET = withApiHandler(
         }
       : undefined;
 
-    const messageRows = await prisma.message.findMany({
-      where: {
-        conversationId: id,
-        ...(olderThanCursor ? olderThanCursor : {}),
-      },
-      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-      take: limit + 1,
-      include: {
-        sender: { select: { id: true, name: true, avatar: true } },
-      },
-    });
+    const counterparty = getCounterpartyFromConversation(
+      conversation,
+      auth.userId
+    );
+
+    const [messageRows, context, negotiation] = await Promise.all([
+      prisma.message.findMany({
+        where: {
+          conversationId: id,
+          ...(olderThanCursor ? olderThanCursor : {}),
+        },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        take: limit + 1,
+        include: {
+          sender: { select: { id: true, name: true, avatar: true } },
+        },
+      }),
+      getConversationContext(conversation.clientId, conversation.providerId),
+      resolveNegotiationForConversation(
+        id,
+        conversation.clientId,
+        conversation.providerId,
+        { requestResponseId, serviceId }
+      ),
+    ]);
 
     const hasMore = messageRows.length > limit;
     const pageDesc = hasMore ? messageRows.slice(0, limit) : messageRows;
@@ -81,22 +95,6 @@ export const GET = withApiHandler(
       hasMore && oldest
         ? encodeTimeIdCursor(oldest.createdAt, oldest.id)
         : null;
-
-    const counterparty = getCounterpartyFromConversation(
-      conversation,
-      auth.userId
-    );
-    const context = await getConversationContext(
-      conversation.clientId,
-      conversation.providerId
-    );
-
-    const negotiation = await resolveNegotiationForConversation(
-      id,
-      conversation.clientId,
-      conversation.providerId,
-      { requestResponseId, serviceId }
-    );
 
     const subject = negotiation
       ? negotiation.source === "service"

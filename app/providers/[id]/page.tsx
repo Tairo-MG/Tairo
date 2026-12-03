@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { cache } from "react";
 import ContactProviderButton from "@/components/messages/ContactProviderButton";
 import prisma from "@/lib/prisma";
 import JsonLdScripts from "@/components/seo/JsonLdScripts";
@@ -13,6 +14,7 @@ import {
   portfolioItemInclude,
   serializePortfolioItem,
 } from "@/lib/portfolio/portfolio-serialize";
+import { paidReviewWhere } from "@/lib/paid-reviews";
 import { withEiFlag } from "@/lib/provider-legal";
 import {
   completedPrestationsLabel,
@@ -25,7 +27,13 @@ interface PageProps {
   params: Promise<{ id: string }>;
 }
 
-async function loadProvider(id: string) {
+const PORTFOLIO_PUBLIC_LIMIT = 48;
+const SERVICES_PUBLIC_LIMIT = 40;
+const REVIEWS_PUBLIC_LIMIT = 20;
+
+const loadProvider = cache(async (id: string) => {
+  const reviewWhere = paidReviewWhere(id);
+
   const provider = await prisma.user.findUnique({
     where: { id, role: { in: ["PROVIDER", "ADMIN"] } },
     select: {
@@ -42,6 +50,7 @@ async function loadProvider(id: string) {
       services: {
         where: { available: true },
         orderBy: { createdAt: "desc" },
+        take: SERVICES_PUBLIC_LIMIT,
         select: {
           id: true,
           title: true,
@@ -59,41 +68,45 @@ async function loadProvider(id: string) {
   const services =
     provider.kycStatus === "APPROVED" ? provider.services : [];
 
-  const [reviews, completedPrestations] = await Promise.all([
-    prisma.review.findMany({
-      where: { targetId: id },
-      orderBy: { createdAt: "desc" },
-      take: 20,
-      include: {
-        author: { select: { id: true, name: true, avatar: true } },
-      },
-    }),
-    countCompletedPrestations(id),
-  ]);
+  const [reviews, reviewStats, completedPrestations, portfolioRows] =
+    await Promise.all([
+      prisma.review.findMany({
+        where: reviewWhere,
+        orderBy: { createdAt: "desc" },
+        take: REVIEWS_PUBLIC_LIMIT,
+        include: {
+          author: { select: { id: true, name: true, avatar: true } },
+        },
+      }),
+      prisma.review.aggregate({
+        where: reviewWhere,
+        _avg: { rating: true },
+        _count: { rating: true },
+      }),
+      countCompletedPrestations(id),
+      prisma.providerPortfolioItem.findMany({
+        where: { providerId: id },
+        orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }],
+        take: PORTFOLIO_PUBLIC_LIMIT,
+        include: portfolioItemInclude,
+      }),
+    ]);
 
   const averageRating =
-    reviews.length > 0
-      ? Math.round(
-          (reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length) * 10
-        ) / 10
+    reviewStats._avg.rating != null
+      ? Math.round(reviewStats._avg.rating * 10) / 10
       : 0;
-
-  const portfolioRows = await prisma.providerPortfolioItem.findMany({
-    where: { providerId: id },
-    orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }],
-    include: portfolioItemInclude,
-  });
 
   return {
     provider: { ...withEiFlag(provider), services },
     portfolio: portfolioRows.map(serializePortfolioItem),
     reviews,
     averageRating,
-    totalReviews: reviews.length,
+    totalReviews: reviewStats._count.rating,
     completedPrestations,
     identityVerified: provider.kycStatus === "APPROVED",
   };
-}
+});
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { id } = await params;

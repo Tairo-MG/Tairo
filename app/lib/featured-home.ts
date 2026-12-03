@@ -1,5 +1,5 @@
 import prisma from "@/lib/prisma";
-import { withAnonymousRls } from "@/lib/rls";
+import { withAnonymousRls, withBypassRls } from "@/lib/rls";
 import { isSubscriptionActive } from "@/lib/subscription";
 import { withCoverImageUrl } from "@/lib/listings/listing-cover";
 import { paidReviewTransactionFilter } from "@/lib/paid-reviews";
@@ -116,7 +116,10 @@ export async function getHomeSocialProof() {
       prisma.user.count({
         where: { role: "PROVIDER", kycStatus: "APPROVED" },
       }),
-      prisma.booking.count({ where: { status: "COMPLETED" } }),
+      // Booking n'est pas lisible en anonyme (RLS) : compte agrégé public uniquement.
+      withBypassRls(() =>
+        prisma.booking.count({ where: { status: "COMPLETED" } })
+      ),
       prisma.review.findMany({
         where: {
           comment: { not: null },

@@ -42,5 +42,6 @@ model Review {
   bookingId   String   @unique
 
   @@index([targetId])
+  @@index([targetId, createdAt])
   @@index([authorId])
 }

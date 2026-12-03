@@ -29,6 +29,7 @@
 /.agents
 /.claude
 /.excel_work
+/.refactor-baseline
 /presentations
 /docs/Audit_robustesse_performance_code_APIs_Tairo_ampio.docx
 /docs/Checklist_MiseEnProd_VPS_Tairo.pdf
